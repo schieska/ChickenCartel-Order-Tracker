@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from html import unescape
+from urllib.parse import unquote
 
 from .config_flow import UUID_PATTERN, validate_order_id
 
@@ -50,6 +52,11 @@ def extract_order_id_from_text(text: str) -> str | None:
     if not text:
         return None
 
+    text = unquote(unescape(text))
+    tracking = re.search(r'https?://(?:www\.)?chickencartel\.nl/orders(?:json)?/([0-9a-f-]{36})/status\b', text, re.IGNORECASE)
+    if tracking and validate_order_id(tracking.group(1)):
+        return tracking.group(1).lower()
+
     # Try each pattern
     for pattern in ORDER_ID_PATTERNS:
         matches = pattern.findall(text)
@@ -89,6 +96,13 @@ def extract_order_id_from_email(
             or "@chickencartel.nl" in sender_lower
             or "dehamburgerij.nl" in sender_lower  # ChickenCartel uses this domain
         )
+
+    # Prefer the actual tracking link over unrelated UUIDs in any email part.
+    for source in (html_body, body, subject):
+        if source:
+            match = re.search(r'https?://(?:www\.)?chickencartel\.nl/orders(?:json)?/([0-9a-f-]{36})/status\b', unquote(unescape(source)), re.IGNORECASE)
+            if match and validate_order_id(match.group(1)):
+                return match.group(1).lower()
 
     # Combine all text sources
     text_sources = []
