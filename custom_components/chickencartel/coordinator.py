@@ -37,13 +37,15 @@ class ChickenCartelCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.order_id = order_id
         self._polling_interval = polling_interval
-        self._polling_active = True
+        self._polling_active = order_id != "00000000-0000-0000-0000-000000000000"
+        if not self._polling_active:
+            self.update_interval = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch data from the ChickenCartel API."""
         # If polling has stopped, return last known data
-        if not self._polling_active and self.data:
-            return self.data
+        if not self._polling_active:
+            return self.data or {"status": "unknown", "order_harmony_status": None}
 
         url = f"{API_BASE_URL}/{self.order_id}/status"
 
@@ -66,7 +68,7 @@ class ChickenCartelCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
                 data = await response.json()
 
-        except (aiohttp.ClientError, TimeoutError) as err:
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise UpdateFailed(f"Error fetching order status: {err}") from err
 
         if not isinstance(data, dict):
@@ -79,13 +81,16 @@ class ChickenCartelCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # Parse the OrderHarmonyStatus
         harmony_status = data.get("OrderHarmonyStatus")
+        try:
+            harmony_status = int(harmony_status)
+        except (TypeError, ValueError):
+            harmony_status = None
         status = STATUS_MAP.get(harmony_status, "unknown")
 
         result = {
             "order_id": self.order_id,
             "order_harmony_status": harmony_status,
             "status": status,
-            "raw_data": data,
         }
 
         # Stop polling if we've reached a final state
