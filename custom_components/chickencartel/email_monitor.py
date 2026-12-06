@@ -125,10 +125,16 @@ class EmailMonitor(DataUpdateCoordinator[dict[str, Any]]):
             # messages misses an order whenever the user opens the email first.
             response = await self._imap_client.uid_search(
                 "OR",
+                "OR",
                 "FROM",
                 '"dehamburgerij.nl"',
+                "FROM",
+                '"chickencartel.nl"',
+                "OR",
                 "SUBJECT",
                 '"Chicken Cartel"',
+                "SUBJECT",
+                '"ChickenCartel"',
             )
 
             if response.result != "OK" or not response.lines:
@@ -156,11 +162,11 @@ class EmailMonitor(DataUpdateCoordinator[dict[str, Any]]):
 
         except aioimaplib.IMAP4.error as err:
             _LOGGER.error("IMAP error: %s", err)
-            self._imap_client = None
+            await self.async_shutdown()
             raise
         except (aioimaplib.Abort, OSError, TimeoutError, ValueError) as err:
             _LOGGER.error("Unexpected error checking emails: %s", err)
-            self._imap_client = None
+            await self.async_shutdown()
             raise
 
     async def _process_email(self, uid: str) -> str | None:
