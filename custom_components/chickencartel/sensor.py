@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .const import DOMAIN, STATUS_MAP
 from .coordinator import ChickenCartelCoordinator
 
 
@@ -33,6 +33,8 @@ class ChickenCartelOrderSensor(
     _attr_name = "Order Status"
     _attr_translation_key = "order_status"
     _attr_icon = "mdi:food"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = sorted(set(STATUS_MAP.values()) | {"unknown"})
 
     def __init__(
         self,
